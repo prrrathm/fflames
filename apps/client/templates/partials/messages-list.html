@@ -1,0 +1,10 @@
+{{define "messages-list.html"}}
+<div
+	id="messages"
+	class="max-h-96 overflow-y-auto flex flex-col gap-3"
+	hx-get="/htmx/messages"
+	hx-trigger="load"
+>
+	<!-- Messages will be loaded here -->
+</div>
+{{end}}

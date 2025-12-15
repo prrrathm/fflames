@@ -1,0 +1,24 @@
+{{define "message-form.html"}}
+<form
+	hx-post="/htmx/add-message"
+	hx-target="#messages"
+	hx-swap="beforeend"
+	hx-on::after-request="this.reset()"
+	class="flex gap-3"
+>
+	<input
+		type="text"
+		name="message"
+		placeholder="Type your message..."
+		required
+		autocomplete="off"
+		class="flex-1 px-4 py-3 border-2 border-gray-200 rounded-lg focus:outline-none focus:border-primary transition-colors text-base"
+	/>
+	<button
+		type="submit"
+		class="px-6 py-3 bg-gradient-to-r from-primary to-secondary text-white rounded-lg font-semibold hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/40 transition-all active:translate-y-0"
+	>
+		Send
+	</button>
+</form>
+{{end}}

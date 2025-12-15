@@ -1,0 +1,10 @@
+{{define "refresh-button.html"}}
+<button
+	hx-get="/htmx/messages"
+	hx-target="#messages"
+	hx-swap="innerHTML"
+	class="px-4 py-2 bg-gradient-to-r from-primary to-secondary text-white rounded-lg font-semibold text-sm hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/40 transition-all active:translate-y-0"
+>
+	Refresh
+</button>
+{{end}}

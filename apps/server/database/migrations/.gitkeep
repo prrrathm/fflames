@@ -1,0 +1,3 @@
+# This directory contains database migrations
+# Migrations are managed using golang-migrate
+# See the Makefile for migration commands

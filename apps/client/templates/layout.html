@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>{{.Title}} - FFlames</title>
+
+		<!-- HTMX -->
+		<script src="https://unpkg.com/htmx.org@1.9.10"></script>
+
+		<!-- Tailwind CSS -->
+		<script src="https://cdn.tailwindcss.com"></script>
+		<script>
+			tailwind.config = {
+				theme: {
+					extend: {
+						colors: {
+							primary: "#667eea",
+							secondary: "#764ba2",
+						},
+					},
+				},
+			};
+		</script>
+
+		<!-- Custom Styles -->
+		<style>
+			@keyframes slideIn {
+				from {
+					opacity: 0;
+					transform: translateY(-10px);
+				}
+				to {
+					opacity: 1;
+					transform: translateY(0);
+				}
+			}
+			.message {
+				animation: slideIn 0.3s ease-out;
+			}
+		</style>
+
+		<!-- Additional page-specific styles -->
+		{{block "styles" .}}{{end}}
+	</head>
+	<body class="min-h-screen bg-gradient-to-br from-primary to-secondary p-5">
+		<div class="max-w-4xl mx-auto bg-white rounded-xl shadow-2xl overflow-hidden">
+			<!-- Header -->
+			<header class="bg-gradient-to-r from-primary to-secondary text-white p-8 text-center">
+				{{block "header" .}}
+				<h1 class="text-4xl font-bold mb-2">FFlames</h1>
+				<p class="text-lg opacity-90">Real-time messaging with HTMX and Go</p>
+				{{end}}
+			</header>
+
+			<!-- Main Content -->
+			<main class="p-8">
+				{{block "content" .}}{{end}}
+			</main>
+
+			<!-- Footer -->
+			<footer class="bg-gray-50 text-center p-5 text-gray-600 border-t border-gray-200">
+				{{block "footer" .}}
+				<p>Powered by HTMX and Go</p>
+				{{end}}
+			</footer>
+		</div>
+
+		<!-- Page-specific scripts -->
+		{{block "scripts" .}}{{end}}
+	</body>
+</html>
