@@ -1,11 +1,20 @@
-.PHONY: fmt fmt-check run build test clean install-tools migrate-create migrate-up migrate-down migrate-force migrate-version migrate-drop
+.PHONY: fmt fmt-check run dev build test clean install-tools install-air migrate-create migrate-up migrate-down migrate-force migrate-version migrate-drop
+
+# Load environment variables from .env file
+ifneq (,$(wildcard .env))
+    include .env
+    export
+endif
 
 # Format all Go files with gofmt and goimports
 fmt:
 	@echo "Formatting Go files..."
 	@gofmt -w -s .
-	@if command -v goimports >/dev/null 2>&1; then \
+	@GOIMPORTS=$$(go env GOPATH)/bin/goimports; \
+	if command -v goimports >/dev/null 2>&1; then \
 		goimports -w .; \
+	elif [ -f $$GOIMPORTS ]; then \
+		$$GOIMPORTS -w .; \
 	else \
 		echo ""; \
 		echo "ERROR: goimports is not installed!"; \
@@ -34,6 +43,26 @@ fmt-check:
 run:
 	@go run main.go
 
+# Run the server with hot reload using Air
+dev:
+	@AIR=$$(go env GOPATH)/bin/air; \
+	if command -v air >/dev/null 2>&1; then \
+		air; \
+	elif [ -f $$AIR ]; then \
+		$$AIR; \
+	else \
+		echo ""; \
+		echo "ERROR: Air is not installed!"; \
+		echo ""; \
+		echo "Please install it by running:"; \
+		echo "  make install-air"; \
+		echo ""; \
+		echo "Or manually with:"; \
+		echo "  go install github.com/air-verse/air@latest"; \
+		echo ""; \
+		exit 1; \
+	fi
+
 # Build the binary
 build:
 	@echo "Building fflames-server..."
@@ -47,13 +76,42 @@ test:
 # Clean build artifacts
 clean:
 	@rm -f fflames-server
+	@rm -rf tmp/
+	@rm -f build-errors.log
 	@echo "Clean complete!"
 
-# Install formatting tools
+# Install all development tools
 install-tools:
-	@echo "Installing Go formatting tools..."
+	@echo "Installing Go development tools..."
+	@echo "  - Installing goimports..."
 	@go install golang.org/x/tools/cmd/goimports@latest
-	@echo "Tools installed!"
+	@echo "  - Installing Air (hot reload)..."
+	@go install github.com/air-verse/air@latest
+	@echo ""
+	@echo "Tools installed successfully!"
+	@echo ""
+	@GOBIN=$$(go env GOPATH)/bin; \
+	if ! echo $$PATH | grep -q $$GOBIN; then \
+		echo "⚠️  IMPORTANT: Add Go bin directory to your PATH"; \
+		echo ""; \
+		echo "Run this command:"; \
+		echo "  export PATH=\$$PATH:\$$GOBIN"; \
+		echo ""; \
+		echo "Or add it permanently to your shell config (~/.zshrc or ~/.bashrc):"; \
+		echo "  echo 'export PATH=\$$PATH:\$$(go env GOPATH)/bin' >> ~/.zshrc"; \
+		echo "  source ~/.zshrc"; \
+		echo ""; \
+	else \
+		echo "Available commands:"; \
+		echo "  make dev  - Run server with hot reload"; \
+		echo "  make fmt  - Format code with goimports"; \
+	fi
+
+# Install Air for hot reloading
+install-air:
+	@echo "Installing Air..."
+	@go install github.com/air-verse/air@latest
+	@echo "Air installed! Run 'make dev' to start development server with hot reload."
 
 # Database migration commands
 # Usage: make migrate-create name=create_users_table

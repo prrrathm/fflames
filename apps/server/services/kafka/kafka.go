@@ -3,8 +3,8 @@ package kafka
 import (
 	"context"
 	"fflames-server/config"
+	"fflames-server/logger"
 	"fmt"
-	"log"
 	"time"
 
 	"github.com/segmentio/kafka-go"
@@ -18,7 +18,7 @@ var (
 // Initialize sets up the Kafka writer
 func Initialize() error {
 	if !config.AppConfig.KafkaEnabled {
-		log.Println("Kafka is disabled, skipping initialization")
+		logger.Info("Kafka is disabled, skipping initialization")
 		return nil
 	}
 
@@ -36,7 +36,7 @@ func Initialize() error {
 	}
 	defer conn.Close()
 
-	log.Println("Kafka connection established successfully")
+	logger.Info("Kafka connection established successfully")
 	return nil
 }
 
@@ -50,7 +50,7 @@ func Close() error {
 		return fmt.Errorf("failed to close Kafka writer: %w", err)
 	}
 
-	log.Println("Kafka writer closed")
+	logger.Info("Kafka writer closed")
 	return nil
 }
 

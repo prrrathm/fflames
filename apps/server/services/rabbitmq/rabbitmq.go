@@ -2,8 +2,8 @@ package rabbitmq
 
 import (
 	"fflames-server/config"
+	"fflames-server/logger"
 	"fmt"
-	"log"
 
 	amqp "github.com/rabbitmq/amqp091-go"
 )
@@ -16,7 +16,7 @@ var (
 // Initialize sets up the RabbitMQ connection and channel
 func Initialize() error {
 	if !config.AppConfig.RabbitMQEnabled {
-		log.Println("RabbitMQ is disabled, skipping initialization")
+		logger.Info("RabbitMQ is disabled, skipping initialization")
 		return nil
 	}
 
@@ -31,7 +31,7 @@ func Initialize() error {
 		return fmt.Errorf("failed to open RabbitMQ channel: %w", err)
 	}
 
-	log.Println("RabbitMQ connection established successfully")
+	logger.Info("RabbitMQ connection established successfully")
 	return nil
 }
 
@@ -55,7 +55,7 @@ func Close() error {
 		return fmt.Errorf("errors closing RabbitMQ: %v", errs)
 	}
 
-	log.Println("RabbitMQ connection closed")
+	logger.Info("RabbitMQ connection closed")
 	return nil
 }
 

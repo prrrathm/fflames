@@ -2,8 +2,8 @@ package config
 
 import (
 	"bufio"
+	"fflames-server/logger"
 	"fmt"
-	"log"
 	"os"
 	"strings"
 )
@@ -22,7 +22,6 @@ type Config struct {
 
 	// Redis
 	RedisURL      string
-	RedisEnabled  bool
 	RedisPassword string
 
 	// Kafka
@@ -32,6 +31,12 @@ type Config struct {
 	// RabbitMQ
 	RabbitMQURL     string
 	RabbitMQEnabled bool
+
+	// Typesense
+	TypesenseHost    string
+	TypesensePort    string
+	TypesenseAPIKey  string
+	TypesenseEnabled bool
 }
 
 var AppConfig *Config
@@ -47,19 +52,22 @@ func init() {
 		CORSAllowedOrigins: "*",
 		DatabaseURL:        "",
 		RedisURL:           "localhost:6379",
-		RedisEnabled:       false,
 		RedisPassword:      "",
 		KafkaBrokers:       []string{"localhost:9092"},
 		KafkaEnabled:       false,
 		RabbitMQURL:        "amqp://guest:guest@localhost:5672/",
 		RabbitMQEnabled:    false,
+		TypesenseHost:      "localhost",
+		TypesensePort:      "8108",
+		TypesenseAPIKey:    "",
+		TypesenseEnabled:   false,
 	}
 }
 
 func Load(envFile string) error {
 	file, err := os.Open(envFile)
 	if err != nil {
-		log.Printf("Warning: Could not open %s: %v. Using default config.", envFile, err)
+		logger.Warn("Could not open env file, using default config", "file", envFile, "error", err)
 		return nil
 	}
 	defer file.Close()
@@ -102,8 +110,6 @@ func Load(envFile string) error {
 			AppConfig.DatabaseURL = value
 		case "REDIS_URL":
 			AppConfig.RedisURL = value
-		case "REDIS_ENABLED":
-			AppConfig.RedisEnabled = value == "true"
 		case "REDIS_PASSWORD":
 			AppConfig.RedisPassword = value
 		case "KAFKA_BROKERS":
@@ -114,6 +120,14 @@ func Load(envFile string) error {
 			AppConfig.RabbitMQURL = value
 		case "RABBITMQ_ENABLED":
 			AppConfig.RabbitMQEnabled = value == "true"
+		case "TYPESENSE_HOST":
+			AppConfig.TypesenseHost = value
+		case "TYPESENSE_PORT":
+			AppConfig.TypesensePort = value
+		case "TYPESENSE_API_KEY":
+			AppConfig.TypesenseAPIKey = value
+		case "TYPESENSE_ENABLED":
+			AppConfig.TypesenseEnabled = value == "true"
 		}
 	}
 
@@ -121,7 +135,7 @@ func Load(envFile string) error {
 		return fmt.Errorf("error reading %s: %w", envFile, err)
 	}
 
-	log.Printf("Configuration loaded from %s", envFile)
+	logger.Info("Configuration loaded", "file", envFile)
 	return nil
 }
 

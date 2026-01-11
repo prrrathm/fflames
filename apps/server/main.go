@@ -3,13 +3,14 @@ package main
 import (
 	"fflames-server/config"
 	"fflames-server/database"
+	"fflames-server/logger"
 	"fflames-server/middlewares"
 	"fflames-server/routes"
 	"fflames-server/services/kafka"
 	"fflames-server/services/rabbitmq"
 	"fflames-server/services/redis"
+	"fflames-server/services/typesense"
 	"fflames-server/views"
-	"log"
 	"net/http"
 	"os"
 	"os/signal"
@@ -17,58 +18,99 @@ import (
 )
 
 func main() {
+	// Initialize colored logger
+	logger.Initialize()
+
+	// Display banner
+	banner := "\n" +
+		"(    (    (              *        (     \n" +
+		" )\\ ) )\\ ) )\\ )   (     (  `       )\\ )  \n" +
+		"(()/((()/((()/(   )\\    )\\))(  (  (()/(  \n" +
+		" /(_))/(_))/(_)|(((_)( ((_)()(\\ )\\  /(_)) \n" +
+		"(_))_(_))_(_))  )\\ _ )\\(_()((_|(_)(_))   \n" +
+		"| |_ | |_ | |   (_)_\\(_)  \\/  | __/ __|  \n" +
+		"| __|| __|| |__  / _ \\ | |\\/| | _|\\__ \\  \n" +
+		"|_|  |_|  |____|/_/ \\_\\|_|  |_|___|___|  \n"
+	logger.Banner(banner)
+
 	// Load configuration from .env file
 	if err := config.Load(".env"); err != nil {
-		log.Printf("Error loading config: %v", err)
+		logger.Error("Error loading config", "error", err)
 	}
 
-	log.Printf("Environment: %s", config.AppConfig.Env)
-	log.Printf("Static directory: %s", config.AppConfig.StaticDir)
-	log.Printf("Templates directory: %s", config.AppConfig.TemplatesDir)
+	logger.Info("Environment", "env", config.AppConfig.Env)
+	logger.Info("Static directory", "path", config.AppConfig.StaticDir)
+	logger.Info("Templates directory", "path", config.AppConfig.TemplatesDir)
 
 	// Initialize database
 	if err := database.Initialize(); err != nil {
-		log.Fatalf("Failed to initialize database: %v", err)
+		logger.Error("Failed to initialize database", "error", err)
+		os.Exit(1)
 	}
 	defer func() {
 		if err := database.Close(); err != nil {
-			log.Printf("Error closing database: %v", err)
+			logger.Error("Error closing database", "error", err)
 		}
 	}()
 
+	// Run database migrations (Session and AccessLogs are in Typesense)
+	// NOTE: AutoMigrate is disabled - use manual migrations instead (make migrate-up)
+	// if err := database.Migrate(
+	// 	&models.User{},
+	// 	&models.Content{},
+	// 	&models.ContentGroup{},
+	// ); err != nil {
+	// 	log.Fatalf("Failed to run database migrations: %v", err)
+	// }
+
 	// Initialize Redis
 	if err := redis.Initialize(); err != nil {
-		log.Fatalf("Failed to initialize Redis: %v", err)
+		logger.Error("Failed to initialize Redis", "error", err)
+		os.Exit(1)
 	}
 	defer func() {
 		if err := redis.Close(); err != nil {
-			log.Printf("Error closing Redis: %v", err)
+			logger.Error("Error closing Redis", "error", err)
+		}
+	}()
+
+	// Initialize Typesense
+	if err := typesense.Initialize(); err != nil {
+		logger.Error("Failed to initialize Typesense", "error", err)
+		os.Exit(1)
+	}
+	defer func() {
+		if err := typesense.Close(); err != nil {
+			logger.Error("Error closing Typesense", "error", err)
 		}
 	}()
 
 	// Initialize Kafka
 	if err := kafka.Initialize(); err != nil {
-		log.Fatalf("Failed to initialize Kafka: %v", err)
+		logger.Error("Failed to initialize Kafka", "error", err)
+		os.Exit(1)
 	}
 	defer func() {
 		if err := kafka.Close(); err != nil {
-			log.Printf("Error closing Kafka: %v", err)
+			logger.Error("Error closing Kafka", "error", err)
 		}
 	}()
 
 	// Initialize RabbitMQ
 	if err := rabbitmq.Initialize(); err != nil {
-		log.Fatalf("Failed to initialize RabbitMQ: %v", err)
+		logger.Error("Failed to initialize RabbitMQ", "error", err)
+		os.Exit(1)
 	}
 	defer func() {
 		if err := rabbitmq.Close(); err != nil {
-			log.Printf("Error closing RabbitMQ: %v", err)
+			logger.Error("Error closing RabbitMQ", "error", err)
 		}
 	}()
 
 	// Initialize templates
 	if err := views.InitTemplates(); err != nil {
-		log.Fatalf("Error loading templates: %v", err)
+		logger.Error("Error loading templates", "error", err)
+		os.Exit(1)
 	}
 
 	// Create a new HTTP multiplexer
@@ -79,7 +121,9 @@ func main() {
 
 	// Apply global middlewares
 	handler := middlewares.Recovery(
-		middlewares.CORS(mux),
+		middlewares.CORS(
+			middlewares.Logger(mux),
+		),
 	)
 
 	// Setup graceful shutdown
@@ -94,13 +138,14 @@ func main() {
 	}
 
 	go func() {
-		log.Printf("Server starting on http://%s", address)
+		logger.Info("Server starting", "address", "http://"+address)
 		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			log.Fatalf("Server error: %v", err)
+			logger.Error("Server error", "error", err)
+			os.Exit(1)
 		}
 	}()
 
 	// Wait for interrupt signal
 	<-stop
-	log.Println("Shutting down server gracefully...")
+	logger.Info("Shutting down server gracefully...")
 }

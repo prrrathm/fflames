@@ -3,13 +3,13 @@ package database
 import (
 	"context"
 	"fflames-server/config"
+	"fflames-server/logger"
 	"fmt"
-	"log"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
+	gormLogger "gorm.io/gorm/logger"
 )
 
 var (
@@ -20,7 +20,7 @@ var (
 // Initialize sets up the database connection using GORM and pgx pool
 func Initialize() error {
 	if config.AppConfig.DatabaseURL == "" {
-		log.Println("DATABASE_URL not set, skipping database initialization")
+		logger.Warn("DATABASE_URL not set, skipping database initialization")
 		return nil
 	}
 
@@ -29,9 +29,9 @@ func Initialize() error {
 	// Initialize GORM connection
 	gormConfig := &gorm.Config{}
 	if config.AppConfig.IsDevelopment() {
-		gormConfig.Logger = logger.Default.LogMode(logger.Info)
+		gormConfig.Logger = gormLogger.Default.LogMode(gormLogger.Info)
 	} else {
-		gormConfig.Logger = logger.Default.LogMode(logger.Error)
+		gormConfig.Logger = gormLogger.Default.LogMode(gormLogger.Error)
 	}
 
 	DB, err = gorm.Open(postgres.Open(config.AppConfig.DatabaseURL), gormConfig)
@@ -60,7 +60,7 @@ func Initialize() error {
 		return fmt.Errorf("failed to ping database with pgx: %w", err)
 	}
 
-	log.Println("Database connections established successfully (GORM + pgx)")
+	logger.Info("Database connections established successfully (GORM + pgx)")
 	return nil
 }
 
@@ -71,7 +71,7 @@ func Close() error {
 	// Close pgx pool
 	if PgxPool != nil {
 		PgxPool.Close()
-		log.Println("pgx pool closed")
+		logger.Info("pgx pool closed")
 	}
 
 	// Close GORM connection
@@ -90,7 +90,7 @@ func Close() error {
 		return fmt.Errorf("errors closing database connections: %v", errs)
 	}
 
-	log.Println("Database connections closed")
+	logger.Info("Database connections closed")
 	return nil
 }
 
@@ -104,7 +104,7 @@ func Migrate(models ...interface{}) error {
 		return fmt.Errorf("failed to migrate database: %w", err)
 	}
 
-	log.Println("Database migration completed successfully")
+	logger.Info("Database migration completed successfully")
 	return nil
 }
 

@@ -3,8 +3,8 @@ package redis
 import (
 	"context"
 	"fflames-server/config"
+	"fflames-server/logger"
 	"fmt"
-	"log"
 
 	"github.com/go-redis/redis/v8"
 )
@@ -13,11 +13,6 @@ var Client *redis.Client
 
 // Initialize sets up the Redis client
 func Initialize() error {
-	if !config.AppConfig.RedisEnabled {
-		log.Println("Redis is disabled, skipping initialization")
-		return nil
-	}
-
 	Client = redis.NewClient(&redis.Options{
 		Addr:     config.AppConfig.RedisURL,
 		Password: config.AppConfig.RedisPassword,
@@ -30,7 +25,7 @@ func Initialize() error {
 		return fmt.Errorf("failed to connect to Redis: %w", err)
 	}
 
-	log.Println("Redis connection established successfully")
+	logger.Info("Redis connection established successfully")
 	return nil
 }
 
@@ -44,7 +39,7 @@ func Close() error {
 		return fmt.Errorf("failed to close Redis connection: %w", err)
 	}
 
-	log.Println("Redis connection closed")
+	logger.Info("Redis connection closed")
 	return nil
 }
 

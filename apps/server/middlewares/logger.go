@@ -1,7 +1,7 @@
 package middlewares
 
 import (
-	"log"
+	"fflames-server/logger"
 	"net/http"
 	"time"
 )
@@ -24,12 +24,11 @@ func Logger(next http.Handler) http.Handler {
 		next.ServeHTTP(rw, r)
 
 		duration := time.Since(start)
-		log.Printf(
-			"%s %s %d %v",
-			r.Method,
-			r.URL.Path,
-			rw.status,
-			duration,
+		logger.Info("",
+			"method", r.Method,
+			"path", r.URL.Path,
+			"status", rw.status,
+			"duration", duration,
 		)
 	})
 }

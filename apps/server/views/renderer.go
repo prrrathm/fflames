@@ -2,8 +2,8 @@ package views
 
 import (
 	"fflames-server/config"
+	"fflames-server/logger"
 	"html/template"
-	"log"
 	"net/http"
 	"path/filepath"
 )
@@ -41,7 +41,7 @@ func InitTemplates() error {
 	}
 
 	templates = tmpl
-	log.Println("Templates loaded successfully")
+	logger.Info("Templates loaded successfully")
 	return nil
 }
 
@@ -55,7 +55,7 @@ func RenderTemplate(w http.ResponseWriter, name string, data interface{}) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 
 	if err := templates.ExecuteTemplate(w, name, data); err != nil {
-		log.Printf("Error rendering template %s: %v", name, err)
+		logger.Error("Error rendering template", "template", name, "error", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 	}
 }

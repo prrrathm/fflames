@@ -13,7 +13,7 @@ A production-ready Go backend server with MVC architecture for the FFlames messa
 - **Database Support**: GORM ORM with pgx driver for Postgres (Neon DB)
 - **Raw SQL Support**: Direct pgx pool access for performance-critical queries
 - **Database Migrations**: golang-migrate for version-controlled schema management
-- **Service Integration**: Redis, Kafka, and RabbitMQ client support
+- **Service Integration**: Redis, Kafka, RabbitMQ, and Typesense client support
 - **No Node.js Required**: Pure Go tooling for formatting and development
 
 ## Project Structure
@@ -40,7 +40,8 @@ apps/server/
 ├── services/             # External service clients
 │   ├── redis/            # Redis client
 │   ├── kafka/            # Kafka producer/consumer
-│   └── rabbitmq/         # RabbitMQ client
+│   ├── rabbitmq/         # RabbitMQ client
+│   └── typesense/        # Typesense client (sessions & access logs)
 ├── views/                # Template rendering
 │   └── renderer.go       # Template initialization
 ├── .env                  # Environment variables
@@ -56,6 +57,7 @@ apps/server/
 ### Prerequisites
 - Go 1.21 or higher
 - Make
+- Redis (required for server operation)
 - **No Node.js required!**
 
 ### Installation
@@ -110,8 +112,7 @@ CORS_ALLOWED_ORIGINS=*
 # Database (Neon Postgres)
 DATABASE_URL=postgresql://user:password@host/database?sslmode=require
 
-# Redis
-REDIS_ENABLED=false
+# Redis (Required)
 REDIS_URL=localhost:6379
 REDIS_PASSWORD=
 
@@ -122,6 +123,12 @@ KAFKA_BROKERS=localhost:9092
 # RabbitMQ
 RABBITMQ_ENABLED=false
 RABBITMQ_URL=amqp://guest:guest@localhost:5672/
+
+# Typesense (For Sessions and Access Logs)
+TYPESENSE_ENABLED=false
+TYPESENSE_HOST=localhost
+TYPESENSE_PORT=8108
+TYPESENSE_API_KEY=
 ```
 
 **Note:** Paths are relative to the `apps/server/` directory.
@@ -316,11 +323,10 @@ To sync your local schema with the database:
 
 ## External Services
 
-### Redis
+### Redis (Required)
 
-Enable Redis in `.env`:
+Redis is required for the server to run. Configure it in `.env`:
 ```env
-REDIS_ENABLED=true
 REDIS_URL=your-redis-host:6379
 REDIS_PASSWORD=your-password
 ```
@@ -390,6 +396,47 @@ for msg := range msgs {
     // Process message
 }
 ```
+
+### Typesense
+
+Typesense is used for storing sessions and access logs with fast search capabilities.
+
+Enable Typesense in `.env`:
+```env
+TYPESENSE_ENABLED=true
+TYPESENSE_HOST=localhost
+TYPESENSE_PORT=8108
+TYPESENSE_API_KEY=your-api-key
+```
+
+Usage:
+```go
+import "fflames-server/services/typesense"
+
+client := typesense.GetClient()
+
+// Index a session document
+ctx := context.Background()
+sessionDoc := map[string]interface{}{
+    "session_id": "sess_123",
+    "cookie_id": "cookie_456",
+    "user_agent": "Mozilla/5.0...",
+    "created_at": time.Now().Unix(),
+    "updated_at": time.Now().Unix(),
+}
+client.Collection("sessions").Documents().Create(ctx, sessionDoc)
+
+// Search sessions
+searchParams := &api.SearchCollectionParams{
+    Q:       "sess_123",
+    QueryBy: "session_id",
+}
+result, _ := client.Collection("sessions").Documents().Search(ctx, searchParams)
+```
+
+**Collections:**
+- `sessions`: Stores user session data (session_id, cookie_id, user_agent, timestamps)
+- `access_logs`: Stores content access logs (content_id, accessor_user_id, req_data, res_data, created_at)
 
 ## Code Formatting
 
@@ -578,13 +625,16 @@ Run binary:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `REDIS_ENABLED` | `false` | Enable Redis connection |
-| `REDIS_URL` | `localhost:6379` | Redis server address |
+| `REDIS_URL` | `localhost:6379` | Redis server address (required) |
 | `REDIS_PASSWORD` | - | Redis password (if required) |
 | `KAFKA_ENABLED` | `false` | Enable Kafka connection |
 | `KAFKA_BROKERS` | `localhost:9092` | Comma-separated list of Kafka brokers |
 | `RABBITMQ_ENABLED` | `false` | Enable RabbitMQ connection |
 | `RABBITMQ_URL` | `amqp://guest:guest@localhost:5672/` | RabbitMQ connection string |
+| `TYPESENSE_ENABLED` | `false` | Enable Typesense connection (for sessions & access logs) |
+| `TYPESENSE_HOST` | `localhost` | Typesense server host |
+| `TYPESENSE_PORT` | `8108` | Typesense server port |
+| `TYPESENSE_API_KEY` | - | Typesense API key (required if enabled) |
 
 ## Troubleshooting
 
