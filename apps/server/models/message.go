@@ -1,72 +1,59 @@
 package models
 
 import (
-	"sync"
 	"time"
+
+	"github.com/google/uuid"
 )
 
+type Conversation struct {
+	ID        uuid.UUID `gorm:"type:uuid;primary_key;default:uuid_generate_v4()" json:"id"`
+	Type      string    `gorm:"size:20;default:'direct'" json:"type"` // 'direct', 'group'
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+
+	// Relations
+	Participants []ConversationParticipant `gorm:"foreignKey:ConversationID" json:"participants,omitempty"`
+	Messages     []Message                 `gorm:"foreignKey:ConversationID" json:"messages,omitempty"`
+}
+
+type ConversationParticipant struct {
+	ConversationID uuid.UUID  `gorm:"type:uuid;primaryKey" json:"conversation_id"`
+	UserID         uuid.UUID  `gorm:"type:uuid;primaryKey" json:"user_id"`
+	JoinedAt       time.Time  `gorm:"default:CURRENT_TIMESTAMP" json:"joined_at"`
+	LastReadAt     *time.Time `json:"last_read_at,omitempty"`
+	IsMuted        bool       `gorm:"default:false" json:"is_muted"`
+
+	// Relations
+	Conversation *Conversation `gorm:"foreignKey:ConversationID" json:"conversation,omitempty"`
+	User         *User         `gorm:"foreignKey:UserID" json:"user,omitempty"`
+}
+
 type Message struct {
-	ID        int       `json:"id"`
-	Text      string    `json:"text"`
-	Timestamp time.Time `json:"timestamp"`
+	ID             uuid.UUID  `gorm:"type:uuid;primary_key;default:uuid_generate_v4()" json:"id"`
+	ConversationID uuid.UUID  `gorm:"type:uuid;not null;index" json:"conversation_id"`
+	SenderID       *uuid.UUID `gorm:"type:uuid" json:"sender_id,omitempty"`
+	Content        *string    `gorm:"size:1000" json:"content,omitempty"`
+	MessageType    string     `gorm:"size:20;default:'text'" json:"message_type"` // 'text', 'video', 'image', 'sticker'
+	MediaURL       *string    `gorm:"type:text" json:"media_url,omitempty"`
+	VideoID        *uuid.UUID `gorm:"type:uuid" json:"video_id,omitempty"`
+	IsDeleted      bool       `gorm:"default:false" json:"is_deleted"`
+	CreatedAt      time.Time  `json:"created_at"`
+
+	// Relations
+	Conversation *Conversation `gorm:"foreignKey:ConversationID" json:"conversation,omitempty"`
+	Sender       *User         `gorm:"foreignKey:SenderID" json:"sender,omitempty"`
+	Video        *Video        `gorm:"foreignKey:VideoID" json:"video,omitempty"`
 }
 
-type MessageStore struct {
-	messages []Message
-	mu       sync.RWMutex
-	nextID   int
+func (Conversation) TableName() string {
+	return "conversations"
 }
 
-var Store *MessageStore
-
-func init() {
-	Store = &MessageStore{
-		messages: make([]Message, 0),
-		nextID:   1,
-	}
+func (ConversationParticipant) TableName() string {
+	return "conversation_participants"
 }
 
-func (s *MessageStore) GetAll() []Message {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
-	messagesCopy := make([]Message, len(s.messages))
-	copy(messagesCopy, s.messages)
-	return messagesCopy
-}
-
-func (s *MessageStore) Add(text string) Message {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	msg := Message{
-		ID:        s.nextID,
-		Text:      text,
-		Timestamp: time.Now(),
-	}
-
-	s.messages = append(s.messages, msg)
-	s.nextID++
-
-	return msg
-}
-
-func (s *MessageStore) GetByID(id int) *Message {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
-	for _, msg := range s.messages {
-		if msg.ID == id {
-			return &msg
-		}
-	}
-	return nil
-}
-
-func (s *MessageStore) Clear() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	s.messages = make([]Message, 0)
-	s.nextID = 1
+func (Message) TableName() string {
+	return "messages"
 }

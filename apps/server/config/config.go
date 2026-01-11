@@ -37,30 +37,44 @@ type Config struct {
 	TypesensePort    string
 	TypesenseAPIKey  string
 	TypesenseEnabled bool
+
+	// Storage/Bucket Configuration
+	BucketMode           string // "local" or "gcp"
+	GCPProjectID         string
+	GCPBucketName        string
+	GCPCredentialsFile   string
+	LocalBucketPath      string // Path to local bucket directory
+	VideoChunkDurationMs int    // Duration of each video chunk in milliseconds
 }
 
 var AppConfig *Config
 
 func init() {
 	AppConfig = &Config{
-		Port:               "8080",
-		Host:               "localhost",
-		Env:                "development",
-		StaticDir:          "../client/static",
-		TemplatesDir:       "../client/templates",
-		CORSEnabled:        true,
-		CORSAllowedOrigins: "*",
-		DatabaseURL:        "",
-		RedisURL:           "localhost:6379",
-		RedisPassword:      "",
-		KafkaBrokers:       []string{"localhost:9092"},
-		KafkaEnabled:       false,
-		RabbitMQURL:        "amqp://guest:guest@localhost:5672/",
-		RabbitMQEnabled:    false,
-		TypesenseHost:      "localhost",
-		TypesensePort:      "8108",
-		TypesenseAPIKey:    "",
-		TypesenseEnabled:   false,
+		Port:                 "8080",
+		Host:                 "localhost",
+		Env:                  "development",
+		StaticDir:            "../client/static",
+		TemplatesDir:         "../client/templates",
+		CORSEnabled:          true,
+		CORSAllowedOrigins:   "*",
+		DatabaseURL:          "",
+		RedisURL:             "localhost:6379",
+		RedisPassword:        "",
+		KafkaBrokers:         []string{"localhost:9092"},
+		KafkaEnabled:         false,
+		RabbitMQURL:          "amqp://guest:guest@localhost:5672/",
+		RabbitMQEnabled:      false,
+		TypesenseHost:        "localhost",
+		TypesensePort:        "8108",
+		TypesenseAPIKey:      "",
+		TypesenseEnabled:     false,
+		BucketMode:           "local",
+		GCPProjectID:         "",
+		GCPBucketName:        "fflames-video-chunks",
+		GCPCredentialsFile:   "",
+		LocalBucketPath:      "./bucket",
+		VideoChunkDurationMs: 4000, // 4 seconds per chunk
 	}
 }
 
@@ -128,6 +142,24 @@ func Load(envFile string) error {
 			AppConfig.TypesenseAPIKey = value
 		case "TYPESENSE_ENABLED":
 			AppConfig.TypesenseEnabled = value == "true"
+		case "BUCKET_MODE":
+			AppConfig.BucketMode = value
+		case "GCP_PROJECT_ID":
+			AppConfig.GCPProjectID = value
+		case "GCP_BUCKET_NAME":
+			AppConfig.GCPBucketName = value
+		case "GCP_CREDENTIALS_FILE":
+			AppConfig.GCPCredentialsFile = value
+		case "LOCAL_BUCKET_PATH":
+			AppConfig.LocalBucketPath = value
+		case "VIDEO_CHUNK_DURATION_MS":
+			if val := value; val != "" {
+				var duration int
+				fmt.Sscanf(val, "%d", &duration)
+				if duration > 0 {
+					AppConfig.VideoChunkDurationMs = duration
+				}
+			}
 		}
 	}
 

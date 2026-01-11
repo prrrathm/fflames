@@ -1,0 +1,57 @@
+# session
+- id
+- session_id 
+- cookie_id
+- user_agent
+- created_at
+- updated_at
+
+# user
+- id
+- phone
+- email
+- password
+- first name
+- middle name
+- last name
+- date_of_birth
+- clarity_id
+- ga_id
+- is_logged_in
+- is_email_verified
+- is_phone_verified
+- gender
+- created_at
+- updated_at
+- cookie_group_id foreign key content_group id
+
+# cookie_group
+- id
+- cookie_id
+- created_at
+- updated_at
+
+# content_group
+- id
+- user_id foreign key user id
+- content_id foreign key content id
+- created_at
+- updated_at
+- order
+- access_logs_id foreign_key access_logs id
+
+
+# access_logs
+- id
+- content_id
+- accessor_user_id
+- created_at
+- req_data
+- res_data
+
+# content
+- id
+- content_type
+- prompt
+- media_id
+- text

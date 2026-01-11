@@ -1,4 +1,4 @@
-.PHONY: fmt fmt-check run dev build test clean install-tools install-air migrate-create migrate-up migrate-down migrate-force migrate-version migrate-drop
+.PHONY: fmt fmt-check run dev build test clean install-tools install-air install-deps migrate-create migrate-up migrate-down migrate-force migrate-version migrate-drop
 
 # Load environment variables from .env file
 ifneq (,$(wildcard .env))
@@ -103,8 +103,9 @@ install-tools:
 		echo ""; \
 	else \
 		echo "Available commands:"; \
-		echo "  make dev  - Run server with hot reload"; \
-		echo "  make fmt  - Format code with goimports"; \
+		echo "  make dev       - Run server with hot reload"; \
+		echo "  make fmt       - Format code with goimports"; \
+		echo "  make install-deps - Install Go dependencies"; \
 	fi
 
 # Install Air for hot reloading
@@ -112,6 +113,23 @@ install-air:
 	@echo "Installing Air..."
 	@go install github.com/air-verse/air@latest
 	@echo "Air installed! Run 'make dev' to start development server with hot reload."
+
+# Install Go dependencies
+install-deps:
+	@echo "Installing Go dependencies..."
+	@echo "  - Installing GCP Storage SDK..."
+	@go get cloud.google.com/go/storage
+	@go get google.golang.org/api/option
+	@echo "  - Tidying go.mod and go.sum..."
+	@go mod tidy
+	@echo ""
+	@echo "Dependencies installed successfully!"
+	@echo ""
+	@echo "Note: FFmpeg is required for video processing."
+	@echo "Install it with:"
+	@echo "  macOS:        brew install ffmpeg"
+	@echo "  Ubuntu/Debian: sudo apt-get install ffmpeg"
+	@echo ""
 
 # Database migration commands
 # Usage: make migrate-create name=create_users_table

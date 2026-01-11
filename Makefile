@@ -1,7 +1,7 @@
 # FFlames Monorepo Makefile
 # Zero Node.js dependencies!
 
-.PHONY: help setup install-hooks dev build clean format test
+.PHONY: help setup install-hooks install-deps dev build clean format test
 
 help: ## Show this help message
 	@echo "FFlames Monorepo - Available commands:"
@@ -23,6 +23,9 @@ setup: ## Initial project setup
 	@echo "Installing Go tools..."
 	@cd apps/server && make install-tools
 	@echo ""
+	@echo "Installing Go dependencies..."
+	@cd apps/server && make install-deps
+	@echo ""
 	@echo "Installing Tailwind CSS..."
 	@cd apps/client && make install-tailwind
 	@echo ""
@@ -42,6 +45,9 @@ install-hooks: ## Install git pre-commit and pre-push hooks
 		echo ""; \
 	fi
 	@./scripts/install-hooks.sh
+
+install-deps: ## Install Go dependencies
+	@cd apps/server && make install-deps
 
 dev-server: ## Run Go server (development)
 	@cd apps/server && make run
