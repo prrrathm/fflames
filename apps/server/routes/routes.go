@@ -14,6 +14,7 @@ func SetupRoutes(mux *http.ServeMux) {
 	SetupPageRoutes(mux)
 	SetupMessageRoutes(mux)
 	SetupAuthRoutes(mux)
+	SetupDASHRoutes(mux)
 
 	// Health check endpoint
 	Handle(mux, "/health", func(w http.ResponseWriter, r *http.Request) {
