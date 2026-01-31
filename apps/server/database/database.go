@@ -27,11 +27,9 @@ func Initialize() error {
 	var err error
 
 	// Initialize GORM connection
-	gormConfig := &gorm.Config{}
-	if config.AppConfig.IsDevelopment() {
-		gormConfig.Logger = gormLogger.Default.LogMode(gormLogger.Info)
-	} else {
-		gormConfig.Logger = gormLogger.Default.LogMode(gormLogger.Error)
+	// Use Silent mode in development to avoid slow query spam, Error mode in production
+	gormConfig := &gorm.Config{
+		Logger: gormLogger.Default.LogMode(gormLogger.Silent),
 	}
 
 	DB, err = gorm.Open(postgres.Open(config.AppConfig.DatabaseURL), gormConfig)

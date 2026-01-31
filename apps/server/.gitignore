@@ -33,3 +33,4 @@ Thumbs.db
 # Air (hot reload)
 tmp/
 build-errors.log
+bucket

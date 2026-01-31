@@ -4,7 +4,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"gorm.io/gorm"
 )
 
 type Video struct {
@@ -41,10 +40,9 @@ type Video struct {
 	SoundID          *uuid.UUID `gorm:"type:uuid" json:"sound_id,omitempty"`
 	SoundStartTimeMs int        `gorm:"default:0" json:"sound_start_time_ms"`
 
-	PublishedAt *time.Time     `json:"published_at,omitempty"`
-	CreatedAt   time.Time      `json:"created_at"`
-	UpdatedAt   time.Time      `json:"updated_at"`
-	DeletedAt   gorm.DeletedAt `gorm:"index" json:"-"`
+	PublishedAt *time.Time `json:"published_at,omitempty"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
 
 	// Lazy loaded relations
 	User     *User          `gorm:"foreignKey:UserID" json:"user,omitempty"`
@@ -111,9 +109,8 @@ type VideoVariant struct {
 	Status              string     `gorm:"size:20;default:'encoding'" json:"status"`
 	EncodingCompletedAt *time.Time `json:"encoding_completed_at,omitempty"`
 
-	CreatedAt time.Time      `json:"created_at"`
-	UpdatedAt time.Time      `json:"updated_at"`
-	DeletedAt gorm.DeletedAt `gorm:"index" json:"-"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 
 	// Relations
 	Video  *Video       `gorm:"foreignKey:VideoID" json:"video,omitempty"`
@@ -145,8 +142,7 @@ type VideoChunk struct {
 	Status     string     `gorm:"size:20;default:'processing'" json:"status"`
 	UploadedAt *time.Time `json:"uploaded_at,omitempty"`
 
-	CreatedAt time.Time      `json:"created_at"`
-	DeletedAt gorm.DeletedAt `gorm:"index" json:"-"`
+	CreatedAt time.Time `json:"created_at"`
 
 	// Relations
 	Variant *VideoVariant `gorm:"foreignKey:VariantID" json:"variant,omitempty"`

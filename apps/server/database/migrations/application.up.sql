@@ -855,12 +855,119 @@ JOIN user_stats us ON u.id = us.user_id
 WHERE u.status = 'active';
 
 -- ============================================================================
+-- SESSION & EVENT TRACKING
+-- ============================================================================
+
+-- Drop existing tables if they exist
+DROP TABLE IF EXISTS tracking_events CASCADE;
+DROP TABLE IF EXISTS tracking_sessions CASCADE;
+
+-- Sessions table - stores client-generated session info
+CREATE TABLE tracking_sessions (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    session_id TEXT NOT NULL UNIQUE,  -- CLIENT-GENERATED: SESSION-YYYYMMDD-HHMMSS-xxxxxxxx
+    user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+
+    -- Device & Client Info
+    ip_address TEXT,
+    user_agent TEXT,
+    device_type TEXT,  -- mobile, tablet, desktop
+    browser TEXT,
+    os TEXT,
+
+    -- Geolocation (from IP lookup)
+    country TEXT,       -- ISO code (e.g., "US", "IN")
+    country_name TEXT,  -- Full name (e.g., "United States", "India")
+    city TEXT,
+    region TEXT,        -- State/province name
+    region_code TEXT,   -- State/province code
+    latitude FLOAT8,
+    longitude FLOAT8,
+    timezone TEXT,
+
+    -- Session Context
+    first_page_url TEXT,
+    referrer TEXT,
+    utm_source TEXT,
+    utm_medium TEXT,
+    utm_campaign TEXT,
+
+    -- Timestamps
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_activity_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    -- Status: active, expired, ended
+    status TEXT NOT NULL DEFAULT 'active',
+
+    -- Flexible metadata
+    metadata JSONB DEFAULT '{}'
+);
+
+CREATE INDEX idx_tracking_sessions_session_id ON tracking_sessions(session_id);
+CREATE INDEX idx_tracking_sessions_user_id ON tracking_sessions(user_id);
+CREATE INDEX idx_tracking_sessions_created_at ON tracking_sessions(created_at DESC);
+CREATE INDEX idx_tracking_sessions_last_activity ON tracking_sessions(last_activity_at DESC);
+CREATE INDEX idx_tracking_sessions_status ON tracking_sessions(status);
+CREATE INDEX idx_tracking_sessions_country ON tracking_sessions(country);
+CREATE INDEX idx_tracking_sessions_city ON tracking_sessions(city);
+
+-- Events table - stores all tracked events
+CREATE TABLE tracking_events (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    session_id TEXT NOT NULL,  -- Links to tracking_sessions.session_id
+    user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+
+    -- Event identification
+    event_name TEXT NOT NULL,      -- page_view, button_click, form_submit, etc.
+    event_category TEXT NOT NULL,  -- navigation, engagement, conversion, error, system
+
+    -- Context
+    page_url TEXT NOT NULL,
+    page_title TEXT,
+    element_id TEXT,       -- for click events
+    element_class TEXT,
+
+    -- User info (denormalized for analytics queries)
+    user_phone TEXT,
+    user_email TEXT,
+
+    -- Event data - flexible properties
+    properties JSONB DEFAULT '{}',
+
+    -- Timestamp
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_tracking_events_session_id ON tracking_events(session_id);
+CREATE INDEX idx_tracking_events_user_id ON tracking_events(user_id);
+CREATE INDEX idx_tracking_events_event_name ON tracking_events(event_name);
+CREATE INDEX idx_tracking_events_event_category ON tracking_events(event_category);
+CREATE INDEX idx_tracking_events_created_at ON tracking_events(created_at DESC);
+CREATE INDEX idx_tracking_events_properties ON tracking_events USING GIN(properties);
+CREATE INDEX idx_tracking_events_page_url ON tracking_events(page_url);
+
+-- Trigger to update last_activity_at on sessions when events are added
+CREATE OR REPLACE FUNCTION update_session_activity_on_event()
+RETURNS TRIGGER AS $$
+BEGIN
+    UPDATE tracking_sessions
+    SET last_activity_at = NOW()
+    WHERE session_id = NEW.session_id;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER update_session_activity_trigger
+    AFTER INSERT ON tracking_events
+    FOR EACH ROW EXECUTE FUNCTION update_session_activity_on_event();
+
+-- ============================================================================
 -- SYSTEM USER
 -- ============================================================================
 
 INSERT INTO users (id, username, email, password_hash, status)
 VALUES ('00000000-0000-0000-0000-000000000000', 'system', 'system@internal', 'not_a_real_hash', 'active');
 
-UPDATE user_profiles 
+UPDATE user_profiles
 SET display_name = 'System', bio = 'System account'
 WHERE user_id = '00000000-0000-0000-0000-000000000000';

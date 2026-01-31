@@ -10,6 +10,7 @@ import (
 	"fflames-server/services/rabbitmq"
 	"fflames-server/services/redis"
 	"fflames-server/services/typesense"
+	"fflames-server/utils/geo"
 	"fflames-server/views"
 	"net/http"
 	"os"
@@ -41,6 +42,16 @@ func main() {
 	logger.Info("Environment", "env", config.AppConfig.Env)
 	logger.Info("Static directory", "path", config.AppConfig.StaticDir)
 	logger.Info("Templates directory", "path", config.AppConfig.TemplatesDir)
+
+	// Initialize GeoIP database (optional - for session geolocation)
+	if config.AppConfig.GeoIPEnabled {
+		if err := geo.Init(config.AppConfig.GeoIPDBPath); err != nil {
+			logger.Warn("Failed to initialize GeoIP database - geolocation will be disabled", "error", err)
+		} else {
+			logger.Info("GeoIP database loaded", "path", config.AppConfig.GeoIPDBPath)
+			defer geo.Close()
+		}
+	}
 
 	// Initialize database
 	if err := database.Initialize(); err != nil {

@@ -45,6 +45,11 @@ type Config struct {
 	GCPCredentialsFile   string
 	LocalBucketPath      string // Path to local bucket directory
 	VideoChunkDurationMs int    // Duration of each video chunk in milliseconds
+	VideoVerbose         bool   // Enable verbose ffmpeg and video processing logs
+
+	// GeoIP Configuration
+	GeoIPEnabled bool
+	GeoIPDBPath  string // Path to GeoLite2-City.mmdb file
 }
 
 var AppConfig *Config
@@ -74,7 +79,10 @@ func init() {
 		GCPBucketName:        "fflames-video-chunks",
 		GCPCredentialsFile:   "",
 		LocalBucketPath:      "./bucket",
-		VideoChunkDurationMs: 4000, // 4 seconds per chunk
+		VideoChunkDurationMs: 4000,  // 4 seconds per chunk
+		VideoVerbose:         false, // Disable verbose ffmpeg logs by default
+		GeoIPEnabled:         false,
+		GeoIPDBPath:          "./GeoLite2-City.mmdb",
 	}
 }
 
@@ -103,6 +111,11 @@ func Load(envFile string) error {
 
 		key := strings.TrimSpace(parts[0])
 		value := strings.TrimSpace(parts[1])
+
+		// Remove inline comments (e.g., "value # comment")
+		if idx := strings.Index(value, "#"); idx != -1 {
+			value = strings.TrimSpace(value[:idx])
+		}
 
 		// Set config values
 		switch key {
@@ -160,6 +173,12 @@ func Load(envFile string) error {
 					AppConfig.VideoChunkDurationMs = duration
 				}
 			}
+		case "VIDEO_VERBOSE":
+			AppConfig.VideoVerbose = value == "true"
+		case "GEOIP_ENABLED":
+			AppConfig.GeoIPEnabled = value == "true"
+		case "GEOIP_DB_PATH":
+			AppConfig.GeoIPDBPath = value
 		}
 	}
 

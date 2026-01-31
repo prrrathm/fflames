@@ -1,11 +1,13 @@
 package utils
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fflames-server/config"
 	"fflames-server/models"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -118,6 +120,69 @@ func GetVideoInfo(videoPath string) (*VideoInfo, error) {
 	return info, nil
 }
 
+// GenerateThumbnail creates a thumbnail image from a video at a specific timestamp
+// If timestampMs is 0, captures at 1 second into the video
+func GenerateThumbnail(videoPath, outputPath string, timestampMs int) error {
+	// Ensure output directory exists
+	if err := os.MkdirAll(filepath.Dir(outputPath), 0755); err != nil {
+		return fmt.Errorf("failed to create output directory: %w", err)
+	}
+
+	// Default to 1 second if no timestamp provided
+	if timestampMs == 0 {
+		timestampMs = 1000
+	}
+
+	// Convert milliseconds to seconds
+	timestampSec := float64(timestampMs) / 1000.0
+
+	// FFmpeg command to extract a frame as thumbnail
+	args := []string{
+		"-ss", fmt.Sprintf("%.3f", timestampSec), // Seek to timestamp
+		"-i", videoPath,
+		"-vframes", "1", // Extract 1 frame
+		"-vf", "scale='min(1280,iw)':-2", // Scale to max 1280px width, maintain aspect ratio
+		"-q:v", "2", // High quality (1-31, lower = better)
+		"-y",
+		outputPath,
+	}
+
+	cmd := exec.Command("ffmpeg", args...)
+	if config.AppConfig.VideoVerbose {
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+	} else {
+		cmd.Stdout = io.Discard
+		cmd.Stderr = io.Discard
+	}
+
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("thumbnail generation failed: %w", err)
+	}
+
+	return nil
+}
+
+// GenerateMultipleThumbnails creates multiple thumbnails at different timestamps
+// Returns paths to generated thumbnails
+func GenerateMultipleThumbnails(videoPath, outputDir string, timestamps []int) ([]string, error) {
+	if err := os.MkdirAll(outputDir, 0755); err != nil {
+		return nil, fmt.Errorf("failed to create output directory: %w", err)
+	}
+
+	thumbnails := make([]string, len(timestamps))
+
+	for i, timestampMs := range timestamps {
+		outputPath := filepath.Join(outputDir, fmt.Sprintf("thumbnail_%d.jpg", i))
+		if err := GenerateThumbnail(videoPath, outputPath, timestampMs); err != nil {
+			return nil, fmt.Errorf("failed to generate thumbnail %d: %w", i, err)
+		}
+		thumbnails[i] = outputPath
+	}
+
+	return thumbnails, nil
+}
+
 // CompressVideo performs lossless or near-lossless compression on a video
 // Supports: .mp4, .mov, .avi, .webm
 func CompressVideo(inputPath, outputPath string, lossless bool) error {
@@ -155,8 +220,13 @@ func CompressVideo(inputPath, outputPath string, lossless bool) error {
 	)
 
 	cmd := exec.Command("ffmpeg", args...)
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
+	if config.AppConfig.VideoVerbose {
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+	} else {
+		cmd.Stdout = io.Discard
+		cmd.Stderr = io.Discard
+	}
 
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("compression failed: %w", err)
@@ -199,7 +269,6 @@ func ProcessVideoForDASH(ctx context.Context, videoID uuid.UUID, rawVideoPath st
 	if err := os.MkdirAll(workDir, 0755); err != nil {
 		return nil, "", fmt.Errorf("failed to create work directory: %w", err)
 	}
-	defer os.RemoveAll(workDir) // Clean up temp files
 
 	variants := make([]*models.VideoVariant, 0, len(selectedPresets))
 
@@ -207,10 +276,14 @@ func ProcessVideoForDASH(ctx context.Context, videoID uuid.UUID, rawVideoPath st
 	for _, preset := range selectedPresets {
 		variant, err := encodeVariant(ctx, videoID, rawVideoPath, preset, workDir, info)
 		if err != nil {
+			os.RemoveAll(workDir) // Clean up on error
 			return nil, "", fmt.Errorf("failed to encode %s variant: %w", preset.Label, err)
 		}
 		variants = append(variants, variant)
 	}
+
+	// Clean up temp files after all encoding and uploads are complete
+	os.RemoveAll(workDir)
 
 	// Generate DASH manifest (.mpd file)
 	manifestPath, err := generateDASHManifest(ctx, videoID, variants, workDir, info)
@@ -234,9 +307,8 @@ func encodeVariant(ctx context.Context, videoID uuid.UUID, inputPath string, pre
 	totalDurationSec := float64(info.DurationMs) / 1000.0
 	numChunks := int(totalDurationSec/chunkDurationSec) + 1
 
-	// FFmpeg command for DASH segmentation
-	initSegmentPath := filepath.Join(outputDir, "init.mp4")
-
+	// Use HLS for reliable chunking (avoids FFmpeg DASH muxer temp file issues)
+	// This avoids FFmpeg DASH muxer's temp file rename issues
 	args := []string{
 		"-i", inputPath,
 		"-c:v", "libx264",
@@ -247,36 +319,40 @@ func encodeVariant(ctx context.Context, videoID uuid.UUID, inputPath string, pre
 		"-vf", fmt.Sprintf("scale=%d:%d", preset.Width, preset.Height),
 		"-c:a", "aac",
 		"-b:a", "128k",
-		"-f", "dash",
-		"-seg_duration", fmt.Sprintf("%.1f", chunkDurationSec),
-		"-init_seg_name", "init.mp4",
-		"-media_seg_name", "chunk_$Number%03d$.m4s",
-		"-use_template", "1",
-		"-use_timeline", "1",
-		"-single_file", "0",
+		"-f", "hls",
+		"-hls_time", fmt.Sprintf("%.0f", chunkDurationSec),
+		"-hls_playlist_type", "vod",
+		"-hls_segment_filename", filepath.Join(outputDir, "chunk_%03d.ts"),
 		"-y",
-		filepath.Join(outputDir, "manifest.mpd"),
+		filepath.Join(outputDir, "playlist.m3u8"),
 	}
 
 	cmd := exec.Command("ffmpeg", args...)
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
+	var stderrBuf bytes.Buffer
+	if config.AppConfig.VideoVerbose {
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = io.MultiWriter(os.Stderr, &stderrBuf)
+	} else {
+		cmd.Stdout = io.Discard
+		cmd.Stderr = &stderrBuf
+	}
 
 	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("encoding failed: %w", err)
+		return nil, fmt.Errorf("encoding failed: %w\nffmpeg output: %s", err, stderrBuf.String())
 	}
 
 	// Upload chunks to bucket
 	var totalSize int64
-	chunkFiles, err := filepath.Glob(filepath.Join(outputDir, "chunk_*.m4s"))
+	chunkFiles, err := filepath.Glob(filepath.Join(outputDir, "chunk_*.ts"))
 	if err != nil {
 		return nil, fmt.Errorf("failed to list chunks: %w", err)
 	}
 
-	// Upload init segment
-	initBucketPath := fmt.Sprintf("chunks/%s/%s/init.mp4", videoID.String(), preset.Label)
-	if _, err := UploadToBucket(ctx, initSegmentPath, initBucketPath); err != nil {
-		return nil, fmt.Errorf("failed to upload init segment: %w", err)
+	// Upload HLS playlist
+	playlistPath := filepath.Join(outputDir, "playlist.m3u8")
+	playlistBucketPath := fmt.Sprintf("chunks/%s/%s/playlist.m3u8", videoID.String(), preset.Label)
+	if _, err := UploadToBucket(ctx, playlistPath, playlistBucketPath); err != nil {
+		return nil, fmt.Errorf("failed to upload playlist: %w", err)
 	}
 
 	// Upload chunks
@@ -293,7 +369,7 @@ func encodeVariant(ctx context.Context, videoID uuid.UUID, inputPath string, pre
 	}
 
 	// Create variant model
-	playlistURL := GetBucketURL(fmt.Sprintf("chunks/%s/%s/manifest.mpd", videoID.String(), preset.Label))
+	playlistURL := GetBucketURL(fmt.Sprintf("chunks/%s/%s/playlist.m3u8", videoID.String(), preset.Label))
 	now := time.Now()
 
 	variant := &models.VideoVariant{

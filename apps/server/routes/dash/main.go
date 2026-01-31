@@ -1,13 +1,16 @@
-package routes
+package dash
 
 import (
-	"fflames-server/controllers"
+	dashconsts "fflames-server/consts/dash"
+	dashctrl "fflames-server/controllers/dash"
+	"fflames-server/routes/helpers"
+	dashvalidator "fflames-server/validators/dash"
 	"net/http"
 )
 
-// SetupDASHRoutes registers all DASH video streaming and upload related routes
-func SetupDASHRoutes(mux *http.ServeMux) {
-	dashController := controllers.NewDASHController()
+// SetupRoutes registers all DASH video streaming and upload related routes
+func SetupRoutes(mux *http.ServeMux) {
+	dashController := dashctrl.NewController()
 
 	// ServeVideo endpoint
 	// @route   GET /dash/serve
@@ -19,19 +22,20 @@ func SetupDASHRoutes(mux *http.ServeMux) {
 	//          - Downlink header (Network Information API)
 	//          - Save-Data header (data saver mode)
 	//          - Defaults to 720p or highest available
-	HandleGet(mux, "/dash/serve", dashController.ServeVideo)
+	helpers.HandleGet(mux, dashconsts.ServeVideoPath, dashController.ServeVideo, dashvalidator.ValidateServeVideo())
 
 	// UploadVideo endpoint
 	// @route   POST /api/upload/video
 	// @desc    Handles video file upload with optional compression and async processing
+	// @auth    Requires authID cookie (set during login/OTP verification)
 	// @body    video {file} - Video file (.mp4, .mov, .avi, .webm) (required, max 500MB)
-	// @body    user_id {string} - UUID of the user uploading (required)
 	// @body    compress {string} - Enable compression ("true"|"false") (required)
 	// @body    caption {string} - Video caption/description (optional)
 	// @returns {object} Upload ID and video ID for tracking
 	// @note    Returns immediately (202 Accepted) and processes video asynchronously
 	//          Use /api/upload/progress with the upload_id to track progress
-	HandlePost(mux, "/api/upload/video", dashController.UploadVideo)
+	//          User ID is automatically extracted from the authID cookie via Redis
+	helpers.HandlePost(mux, dashconsts.UploadVideoPath, dashController.UploadVideo, dashvalidator.ValidateUploadVideo())
 
 	// UploadProgress endpoint
 	// @route   GET /api/upload/progress
@@ -42,5 +46,5 @@ func SetupDASHRoutes(mux *http.ServeMux) {
 	// @stages  uploading → compressing → encoding → uploading_chunks → completed|failed
 	// @note    Connection auto-closes on completion or failure
 	//          Keep-alive comments sent every 30 seconds
-	HandleGet(mux, "/api/upload/progress", dashController.UploadProgress)
+	helpers.HandleGet(mux, dashconsts.UploadProgressPath, dashController.UploadProgress, dashvalidator.ValidateUploadProgress())
 }

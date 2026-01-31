@@ -4,19 +4,17 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"gorm.io/gorm"
 )
 
 type User struct {
-	ID           uuid.UUID      `gorm:"type:uuid;primary_key;default:uuid_generate_v4()" json:"id"`
-	Username     string         `gorm:"uniqueIndex;size:30;not null" json:"username"`
-	Email        string         `gorm:"uniqueIndex;size:255;not null" json:"email"`
-	Phone        *string        `gorm:"uniqueIndex;size:20" json:"phone,omitempty"`
-	PasswordHash string         `gorm:"size:255;not null" json:"-"`
-	Status       string         `gorm:"size:20;default:'active'" json:"status"`
-	CreatedAt    time.Time      `json:"created_at"`
-	UpdatedAt    time.Time      `json:"updated_at"`
-	DeletedAt    gorm.DeletedAt `gorm:"index" json:"-"`
+	ID           uuid.UUID `gorm:"type:uuid;primary_key;default:uuid_generate_v4()" json:"id"`
+	Username     string    `gorm:"uniqueIndex;size:30;not null" json:"username"`
+	Email        string    `gorm:"uniqueIndex;size:255;not null" json:"email"`
+	Phone        *string   `gorm:"uniqueIndex;size:20" json:"phone,omitempty"`
+	PasswordHash string    `gorm:"size:255;not null" json:"-"`
+	Status       string    `gorm:"size:20;default:'active'" json:"status"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
 
 	// Relations
 	Profile  *UserProfile  `gorm:"foreignKey:UserID" json:"profile,omitempty"`

@@ -1,12 +1,15 @@
-package routes
+package auth
 
 import (
-	"fflames-server/controllers"
+	authconsts "fflames-server/consts/auth"
+	authctrl "fflames-server/controllers/auth"
+	"fflames-server/routes/helpers"
+	authvalidator "fflames-server/validators/auth"
 	"net/http"
 )
 
-func SetupAuthRoutes(mux *http.ServeMux) {
-	authController := controllers.NewAuthController()
+func SetupRoutes(mux *http.ServeMux) {
+	authController := authctrl.NewController()
 
 	/**
 	 * Send OTP
@@ -21,12 +24,11 @@ func SetupAuthRoutes(mux *http.ServeMux) {
 	 *   method: 'POST',
 	 *   headers: { 'Content-Type': 'application/json' },
 	 *   body: JSON.stringify({
-	 *     phone: '9876543210',
-	 *     sessionId: 'abc123'
+	 *     phone: '9876543210'
 	 *   })
 	 * })
 	 */
-	HandlePost(mux, "/api/sendOTP", authController.SendOTP)
+	helpers.HandlePost(mux, authconsts.SendOTPPath, authController.SendOTP, authvalidator.ValidateSendOTP())
 
 	/**
 	 * Verify OTP
@@ -46,5 +48,11 @@ func SetupAuthRoutes(mux *http.ServeMux) {
 	 *   })
 	 * })
 	 */
-	HandlePost(mux, "/api/verifyOTP", authController.VerifyOTP)
+	helpers.HandlePost(mux, authconsts.VerifyOTPPath, authController.VerifyOTP, authvalidator.ValidateVerifyOTP())
+
+	// Logout - clears auth cookie
+	helpers.HandlePost(mux, authconsts.LogoutPath, authController.Logout)
+
+	// Me - returns current user info
+	helpers.HandleGet(mux, authconsts.MePath, authController.Me)
 }
